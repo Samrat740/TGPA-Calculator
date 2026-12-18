@@ -1,0 +1,786 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LPU TGPA Calculator</title>
+</head>
+
+<body style="font-family:Arial,sans-serif; background:#f8f9fa; color:#222; margin:0; padding:24px; font-size:13px;">
+
+<div style="max-width:1500px; margin:auto;">
+
+    <h2 style="font-size:22px; font-weight:600; margin:0 0 6px;">
+        LPU TGPA Calculator
+    </h2>
+
+    <p style="color:#777; margin:0 0 24px;">
+        Enter your expected marks and assessment weightages.
+    </p>
+
+    <div style="overflow-x:auto; background:white; border:1px solid #ddd; border-radius:6px;">
+
+        <table style="width:100%; min-width:1050px; border-collapse:collapse; text-align:center;">
+
+            <thead style="background:#f1f3f5; font-size:12px;">
+                <tr>
+                    <th style="padding:12px;">Subject Name</th>
+                    <th style="padding:12px;">Credit</th>
+                    <th style="padding:12px;">CA</th>
+                    <th style="padding:12px;">Attendance</th>
+                    <th style="padding:12px;">Mid Term</th>
+                    <th style="padding:12px;">End Term</th>
+                    <th style="padding:12px;">Weightage</th>
+                    <th style="padding:12px;">Marks</th>
+                    <th style="padding:12px;">Grade</th>
+                    <th style="padding:12px;">GP</th>
+                    <th style="padding:12px;"></th>
+                </tr>
+            </thead>
+
+            <tbody id="subjects"></tbody>
+
+        </table>
+
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px;">
+
+        <button onclick="addSubject()"
+            style="background:white; border:1px solid #ccc; padding:9px 15px; border-radius:5px; cursor:pointer; color:#333;">
+            + Add Subject
+        </button>
+
+        <div style="display:flex; gap:8px;">
+
+            <button onclick="resetAll()"
+                style="background:white; border:1px solid #ccc; padding:9px 15px; border-radius:5px; cursor:pointer;">
+                Reset
+            </button>
+
+            <button onclick="submitMarks()"
+                style="background:#222; color:white; border:none; padding:10px 20px; border-radius:5px; cursor:pointer;">
+                Calculate TGPA
+            </button>
+
+        </div>
+
+    </div>
+
+    <p id="message" style="color:#c0392b; font-size:12px;"></p>
+
+    <!-- Results displayed only after submission -->
+
+    <div id="result"
+        style="display:none; margin-top:24px; background:white; border:1px solid #ddd; border-radius:6px; padding:24px;">
+
+        <div style="display:flex; justify-content:space-around; align-items:center; flex-wrap:wrap; gap:20px; text-align:center;">
+
+            <div style="min-width:130px;">
+                <div style="color:#777; font-size:12px;">
+                    Expected TGPA
+                </div>
+
+                <div id="tgpa"
+                    style="font-size:36px; font-weight:600; margin-top:8px; color:#16803c;">
+                    0.00
+                </div>
+            </div>
+
+            <div style="min-width:130px;">
+                <div style="color:#777; font-size:12px;">
+                    Total Credits
+                </div>
+
+                <div id="credits"
+                    style="font-size:26px; font-weight:600; margin-top:8px;">
+                    0
+                </div>
+            </div>
+
+            <div style="min-width:130px;">
+                <div style="color:#777; font-size:12px;">
+                    Subjects Calculated
+                </div>
+
+                <div id="subjectCount"
+                    style="font-size:26px; font-weight:600; margin-top:8px;">
+                    0
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <p style="color:#999; font-size:11px; margin-top:20px; text-align:center;">
+        Expected grades are based on fixed marks ranges.
+    </p>
+
+</div>
+
+<script>
+
+const inputStyle = `
+    width:48px;
+    padding:6px 3px;
+    margin:2px;
+    border:1px solid #ddd;
+    border-radius:4px;
+    text-align:center;
+    font-size:12px;
+    box-sizing:border-box;
+`;
+
+const cellStyle = `
+    padding:10px 5px;
+    border-bottom:1px solid #eee;
+    vertical-align:top;
+`;
+
+const selectStyle = `
+    padding:5px;
+    border:1px solid #ddd;
+    border-radius:4px;
+    font-size:12px;
+    background:white;
+    margin-bottom:5px;
+`;
+
+
+// Create numerical input
+
+function input(cls, placeholder, value = "") {
+
+    return `
+        <input type="number"
+            class="${cls}"
+            placeholder="${placeholder}"
+            value="${value}"
+            min="0"
+            step="any"
+            style="${inputStyle}"
+            oninput="handleInput(this)">
+    `;
+}
+
+
+// Assessment fields
+
+function assessment(type, weight) {
+
+    return `
+
+        <div style="white-space:nowrap;">
+
+            ${input(type + "-marks", "Marks")}
+
+            /
+
+            ${input(type + "-total", "Total")}
+
+        </div>
+
+        <div style="margin-top:4px; color:#777; font-size:11px;">
+            Wt. ${input(type + "-weight weight", "Wt.", weight)}
+        </div>
+
+        <div class="${type}-result"
+            style="margin-top:5px; font-size:12px; color:#2563eb;">
+            —
+        </div>
+
+    `;
+}
+
+
+// Attendance percentage slider
+function attendanceAssessment(weight) {
+    return `
+        <div style="font-weight:600; color:#2563eb;">
+            <span class="attendance-percentage-label">0%</span>
+        </div>
+        <input type="range" class="attendance-percentage" min="0" max="100"
+            step="1" value="0" aria-label="Attendance percentage"
+            style="width:125px; accent-color:#2563eb; cursor:pointer;"
+            oninput="handleInput(this)">
+        <div style="display:flex; justify-content:space-between; color:#777; font-size:10px;">
+            <span>0%</span><span>50%</span><span>100%</span>
+        </div>
+        <div style="margin-top:4px; color:#777; font-size:11px;">
+            Wt. ${input("attendance-weight weight", "Wt.", weight)}
+        </div>
+        <div class="attendance-result" style="margin-top:5px; font-size:12px; color:#2563eb;">—</div>
+    `;
+}
+
+function calculateAttendance(row) {
+    const percentage = value(row, ".attendance-percentage");
+    const weight = value(row, ".attendance-weight");
+    const attendanceMarks = percentage >= 90 ? 5 : percentage >= 85 ? 4 : percentage >= 80 ? 3 : percentage >= 75 ? 2 : 0;
+    const weighted = attendanceMarks / 5 * weight;
+    row.querySelector(".attendance-percentage-label").textContent = percentage + "%";
+    row.querySelector(".attendance-result").textContent = weighted.toFixed(2) + " / " + weight;
+    return weighted;
+}
+
+// Add subject
+
+function addSubject() {
+
+    const row = document.createElement("tr");
+
+    row.innerHTML = `
+
+        <td style="${cellStyle}">
+
+            <input type="text"
+                class="subject-name"
+                placeholder="Subject name"
+                style="${inputStyle} width:135px; text-align:left;"
+                oninput="hideResult()">
+
+        </td>
+
+        <td style="${cellStyle}">
+            ${input("credit", "Cr.")}
+        </td>
+
+        <td style="${cellStyle} min-width:170px;">
+
+            <div style="white-space:nowrap;">
+
+                <select class="ca-count"
+                    style="${selectStyle}"
+                    onchange="generateCA(this.closest('tr'))">
+
+                    <option value="0">No CA</option>
+                    <option value="2">2 CAs</option>
+                    <option value="3" selected>3 CAs</option>
+                    <option value="4">4 CAs</option>
+
+                </select>
+
+                <select class="ca-best"
+                    style="${selectStyle}"
+                    onchange="updateRow(this.closest('tr')); hideResult();">
+                </select>
+
+            </div>
+
+            <div class="ca-fields"></div>
+
+            <div style="color:#777; font-size:11px; margin-top:4px;">
+                Wt. ${input("ca-weight weight", "Wt.", 25)}
+            </div>
+
+            <div class="ca-result"
+                style="color:#2563eb; margin-top:5px;">
+                —
+            </div>
+
+        </td>
+
+        <td style="${cellStyle}">
+            ${attendanceAssessment(5)}
+        </td>
+
+        <td style="${cellStyle}">
+            ${assessment("mid", 20)}
+        </td>
+
+        <td style="${cellStyle}">
+            ${assessment("end", 50)}
+        </td>
+
+        <td style="${cellStyle}">
+            <span class="weight-result">100/100</span>
+        </td>
+
+        <td style="${cellStyle}">
+            <b class="total-result">—</b>
+        </td>
+
+        <td style="${cellStyle}">
+            <b class="grade-result">—</b>
+        </td>
+
+        <td style="${cellStyle}">
+            <span class="point-result">—</span>
+        </td>
+
+        <td style="${cellStyle}">
+
+            <button onclick="removeSubject(this)"
+                title="Remove subject"
+                style="border:none; background:none; color:#999; font-size:20px; cursor:pointer;">
+                &times;
+            </button>
+
+        </td>
+
+    `;
+
+    document.getElementById("subjects").appendChild(row);
+
+    generateCA(row);
+
+}
+
+
+// Generate CA input fields
+
+function generateCA(row) {
+
+    const count = value(row, ".ca-count");
+
+    const bestSelect = row.querySelector(".ca-best");
+
+    const oldBest = Number(bestSelect.value);
+
+    const container = row.querySelector(".ca-fields");
+
+    const oldMarks = Array.from(
+        container.querySelectorAll(".ca-marks")
+    ).map(item => item.value);
+
+    const oldTotals = Array.from(
+        container.querySelectorAll(".ca-total")
+    ).map(item => item.value);
+
+    container.innerHTML = "";
+
+    bestSelect.innerHTML = "";
+
+    for (let i = 2; i <= count; i++) {
+
+        bestSelect.innerHTML += `
+            <option value="${i}">Best ${i}</option>
+        `;
+
+    }
+
+    bestSelect.disabled = count === 0;
+
+    if (count > 0) {
+
+        bestSelect.value =
+            oldBest >= 2 && oldBest <= count ? oldBest : 2;
+
+    } else {
+
+        row.querySelector(".ca-weight").value = 0;
+
+    }
+
+    for (let i = 0; i < count; i++) {
+
+        container.innerHTML += `
+
+            <div style="white-space:nowrap;">
+
+                <span style="color:#777; font-size:11px;">
+                    CA${i + 1}
+                </span>
+
+                ${input("ca-marks", "Marks", oldMarks[i] ?? "")}
+
+                /
+
+                ${input("ca-total", "Total", oldTotals[i] ?? 30)}
+
+            </div>
+
+        `;
+
+    }
+
+    updateRow(row);
+
+    hideResult();
+
+}
+
+
+// Get numerical value
+
+function value(row, selector) {
+
+    return Number(row.querySelector(selector).value) || 0;
+
+}
+
+
+// Hide old results when marks change
+
+function hideResult() {
+
+    document.getElementById("result").style.display = "none";
+
+    document.getElementById("message").textContent = "";
+
+}
+
+
+// Validate input and prevent weightage above 100
+
+function handleInput(element) {
+
+    const row = element.closest("tr");
+
+    hideResult();
+
+    if (Number(element.value) < 0) {
+        element.value = 0;
+    }
+
+    if (element.classList.contains("weight")) {
+
+        const others = Array.from(
+            row.querySelectorAll(".weight")
+        )
+        .filter(item => item !== element)
+        .reduce(
+            (sum, item) => sum + (Number(item.value) || 0),
+            0
+        );
+
+        const available = Math.max(0, 100 - others);
+
+        if (Number(element.value) > available) {
+
+            element.value = available;
+
+            document.getElementById("message").textContent =
+                "Total weightage cannot exceed 100.";
+
+        }
+
+    }
+
+    updateRow(row);
+
+}
+
+
+// Validate marks
+
+function validMarks(marks, total) {
+
+    return marks.value !== "" &&
+           total.value !== "" &&
+           Number(total.value) > 0 &&
+           Number(marks.value) >= 0 &&
+           Number(marks.value) <= Number(total.value);
+
+}
+
+
+// Calculate CA marks
+
+function calculateCA(row) {
+
+    const weight = value(row, ".ca-weight");
+
+    const count = value(row, ".ca-count");
+
+    const best = value(row, ".ca-best");
+
+    const output = row.querySelector(".ca-result");
+
+    if (weight === 0) {
+
+        output.textContent = "0 / 0";
+
+        return 0;
+
+    }
+
+    const marks = row.querySelectorAll(".ca-marks");
+
+    const totals = row.querySelectorAll(".ca-total");
+
+    const percentages = [];
+
+    if (count === 0 || best === 0) {
+
+        output.textContent = "—";
+
+        return null;
+
+    }
+
+    for (let i = 0; i < count; i++) {
+
+        if (!validMarks(marks[i], totals[i])) {
+
+            output.textContent = "—";
+
+            return null;
+
+        }
+
+        percentages.push(
+            Number(marks[i].value) /
+            Number(totals[i].value)
+        );
+
+    }
+
+    percentages.sort((a, b) => b - a);
+
+    const selected = percentages.slice(0, best);
+
+    const average =
+        selected.reduce((sum, item) => sum + item, 0) / best;
+
+    const weighted = average * weight;
+
+    output.textContent =
+        weighted.toFixed(2) + " / " + weight;
+
+    return weighted;
+
+}
+
+
+// Calculate mid-term and end-term
+
+function calculateAssessment(row, type) {
+
+    const weight = value(row, "." + type + "-weight");
+
+    const marks = row.querySelector("." + type + "-marks");
+
+    const total = row.querySelector("." + type + "-total");
+
+    const output = row.querySelector("." + type + "-result");
+
+    if (weight === 0) {
+
+        output.textContent = "0 / 0";
+
+        return 0;
+
+    }
+
+    if (!validMarks(marks, total)) {
+
+        output.textContent = "—";
+
+        return null;
+
+    }
+
+    const weighted =
+        Number(marks.value) / Number(total.value) * weight;
+
+    output.textContent =
+        weighted.toFixed(2) + " / " + weight;
+
+    return weighted;
+
+}
+
+
+// Grade calculation
+
+function getGrade(marks) {
+
+    if (marks >= 90) return ["O", 10];
+
+    if (marks >= 80) return ["A+", 9];
+
+    if (marks >= 70) return ["A", 8];
+
+    if (marks >= 60) return ["B+", 7];
+
+    if (marks >= 55) return ["B", 6];
+
+    if (marks >= 50) return ["C", 5];
+
+    if (marks >= 40) return ["D", 4];
+
+    return ["F", 0];
+
+}
+
+
+// Update individual subject automatically
+
+function updateRow(row) {
+
+    const totalWeight = Array.from(
+        row.querySelectorAll(".weight")
+    ).reduce(
+        (sum, item) => sum + (Number(item.value) || 0),
+        0
+    );
+
+    const weightOutput = row.querySelector(".weight-result");
+
+    const validWeight =
+        Math.abs(totalWeight - 100) < 0.000001;
+
+    weightOutput.textContent =
+        Number(totalWeight.toFixed(6)) + "/100";
+
+    weightOutput.style.color =
+        validWeight ? "#16803c" : "#c0392b";
+
+    const ca = calculateCA(row);
+
+    const attendance = calculateAttendance(row);
+
+    const mid = calculateAssessment(row, "mid");
+
+    const end = calculateAssessment(row, "end");
+
+    const totalOutput = row.querySelector(".total-result");
+
+    const gradeOutput = row.querySelector(".grade-result");
+
+    const pointOutput = row.querySelector(".point-result");
+
+    if (!validWeight ||
+        [ca, attendance, mid, end].some(item => item === null)) {
+
+        totalOutput.textContent = "—";
+
+        gradeOutput.textContent = "—";
+
+        pointOutput.textContent = "—";
+
+        return null;
+
+    }
+
+    const total = ca + attendance + mid + end;
+
+    const [grade, point] = getGrade(total);
+
+    totalOutput.textContent = total.toFixed(2);
+
+    gradeOutput.textContent = grade;
+
+    gradeOutput.style.color =
+        grade === "F" ? "#c0392b" : "#16803c";
+
+    pointOutput.textContent = point;
+
+    return {
+        total: total,
+        grade: grade,
+        point: point
+    };
+
+}
+
+
+// Submit all marks and calculate TGPA
+
+function submitMarks() {
+
+    hideResult();
+
+    const rows = document.querySelectorAll("#subjects tr");
+
+    let totalCredits = 0;
+
+    let totalPoints = 0;
+
+    let subjectsCalculated = 0;
+
+    if (rows.length === 0) {
+
+        document.getElementById("message").textContent =
+            "Please add at least one subject.";
+
+        return;
+
+    }
+
+    for (let i = 0; i < rows.length; i++) {
+
+        const row = rows[i];
+
+        const name = row.querySelector(".subject-name").value.trim();
+
+        const credit = value(row, ".credit");
+
+        const result = updateRow(row);
+
+        if (!name || credit <= 0 || !result) {
+
+            document.getElementById("message").textContent =
+                "Please complete subject " + (i + 1) +
+                " with valid marks, credits and total weightage of 100.";
+
+            return;
+
+        }
+
+        totalCredits += credit;
+
+        totalPoints += credit * result.point;
+
+        subjectsCalculated++;
+
+    }
+
+    const tgpa = totalPoints / totalCredits;
+
+    document.getElementById("tgpa").textContent =
+        tgpa.toFixed(2);
+
+    document.getElementById("credits").textContent =
+        Number(totalCredits.toFixed(4));
+
+    document.getElementById("subjectCount").textContent =
+        subjectsCalculated;
+
+    document.getElementById("result").style.display = "block";
+
+    document.getElementById("result").scrollIntoView({
+        behavior: "smooth",
+        block: "nearest"
+    });
+
+}
+
+
+// Remove subject
+
+function removeSubject(button) {
+
+    button.closest("tr").remove();
+
+    hideResult();
+
+}
+
+
+// Reset calculator
+
+function resetAll() {
+
+    if (!confirm("Reset all entered marks?")) return;
+
+    document.getElementById("subjects").innerHTML = "";
+
+    hideResult();
+
+    addSubject();
+
+}
+
+
+// Start with one subject for a cleaner interface
+
+addSubject();
+
+</script>
+
+</body>
+</html>
